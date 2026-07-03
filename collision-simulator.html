@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2D Collision Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #090c14;
+    --surface:   #0f1420;
+    --surface2:  #161c2e;
+    --border:    rgba(255,255,255,0.08);
+    --border2:   rgba(255,255,255,0.14);
+    --text:      #e8eaf2;
+    --muted:     #6b7491;
+    --accent-a:  #4f8ef7;
+    --accent-b:  #f75f5f;
+    --accent-y:  #f7c948;
+    --mono:      'Space Mono', monospace;
+    --sans:      'DM Sans', sans-serif;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem 3rem;
+  }
+
+  header {
+    width: 100%;
+    max-width: 860px;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+  }
+
+  header h1 {
+    font-family: var(--mono);
+    font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  header h1 span { color: var(--accent-a); }
+
+  header p {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 300;
+  }
+
+  .layout {
+    width: 100%;
+    max-width: 860px;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 1.25rem;
+  }
+
+  @media (max-width: 680px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+  }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-a { background: var(--accent-a); box-shadow: 0 0 6px var(--accent-a); }
+  .dot-b { background: var(--accent-b); box-shadow: 0 0 6px var(--accent-b); }
+
+  .field { margin-bottom: 0.75rem; }
+  .field:last-child { margin-bottom: 0; }
+
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+  }
+
+  .field label .readout {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text);
+  }
+
+  .dir-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+  }
+
+  .dir-row .readout {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text);
+  }
+
+  input[type="number"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    padding: 0.45rem 0.65rem;
+    outline: none;
+    transition: border-color 0.15s;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+  input[type="number"]:focus { border-color: var(--accent-a); }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .range-a input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent-a);
+    box-shadow: 0 0 6px var(--accent-a);
+    cursor: pointer;
+  }
+
+  .range-b input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent-b);
+    box-shadow: 0 0 6px var(--accent-b);
+    cursor: pointer;
+  }
+
+  .btn-row { display: flex; gap: 0.6rem; }
+
+  button {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    border-radius: 7px;
+    border: 0.5px solid var(--border2);
+    padding: 0.55rem 0.9rem;
+    transition: all 0.15s;
+    flex: 1;
+  }
+
+  #runBtn {
+    background: var(--accent-a);
+    color: #05091a;
+    border-color: transparent;
+    font-weight: 700;
+  }
+
+  #runBtn:hover { filter: brightness(1.15); }
+  #runBtn:active { transform: scale(0.97); }
+
+  #resetBtn { background: transparent; color: var(--muted); }
+  #resetBtn:hover { background: var(--surface2); color: var(--text); }
+
+  .right-col { display: flex; flex-direction: column; gap: 1rem; }
+
+  canvas {
+    display: block;
+    width: 100%;
+    border-radius: 10px;
+    border: 0.5px solid var(--border);
+    background: #05080f;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.6rem;
+  }
+
+  .metric {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 8px;
+    padding: 0.7rem 0.8rem;
+    text-align: center;
+  }
+
+  .metric .mlabel {
+    font-size: 0.65rem;
+    color: var(--muted);
+    font-weight: 400;
+    margin-bottom: 0.3rem;
+    letter-spacing: 0.04em;
+  }
+
+  .metric .mval {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>2D <span>Collision</span> Simulator</h1>
+  <p>Newtonian mechanics · perfectly elastic</p>
+</header>
+
+<div class="layout">
+
+  <div class="controls">
+
+    <div class="card">
+      <div class="card-title"><span class="dot dot-a"></span> Object A</div>
+      <div class="field">
+        <label>Mass <span class="readout" id="mAv">5 kg</span></label>
+        <input type="number" id="mA" value="5" min="0.1" step="0.1"
+          oninput="document.getElementById('mAv').textContent=this.value+' kg'">
+      </div>
+      <div class="field">
+        <label>Speed <span class="readout" id="sAv">8 m/s</span></label>
+        <input type="number" id="sA" value="8" min="0" step="0.5"
+          oninput="document.getElementById('sAv').textContent=this.value+' m/s'">
+      </div>
+      <div class="field range-a">
+        <div class="dir-row">
+          <span>Direction</span>
+          <span class="readout" id="dAv">0°</span>
+        </div>
+        <input type="range" id="dA" min="0" max="359" value="0"
+          oninput="document.getElementById('dAv').textContent=this.value+'°'">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot dot-b"></span> Object B</div>
+      <div class="field">
+        <label>Mass <span class="readout" id="mBv">3 kg</span></label>
+        <input type="number" id="mB" value="3" min="0.1" step="0.1"
+          oninput="document.getElementById('mBv').textContent=this.value+' kg'">
+      </div>
+      <div class="field">
+        <label>Speed <span class="readout" id="sBv">6 m/s</span></label>
+        <input type="number" id="sB" value="6" min="0" step="0.5"
+          oninput="document.getElementById('sBv').textContent=this.value+' m/s'">
+      </div>
+      <div class="field range-b">
+        <div class="dir-row">
+          <span>Direction</span>
+          <span class="readout" id="dBv">180°</span>
+        </div>
+        <input type="range" id="dB" min="0" max="359" value="180"
+          oninput="document.getElementById('dBv').textContent=this.value+'°'">
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="runBtn" onclick="startSim()">▶ Run</button>
+      <button id="resetBtn" onclick="resetSim()">↺ Reset</button>
+    </div>
+
+  </div>
+
+  <div class="right-col">
+    <canvas id="sim"></canvas>
+    <div class="metrics">
+      <div class="metric"><div class="mlabel">Speed A</div><div class="mval" id="vAafter">—</div></div>
+      <div class="metric"><div class="mlabel">Speed B</div><div class="mval" id="vBafter">—</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const canvas = document.getElementById('sim');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+let animId = null;
+let sim = {};
+
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  W = Math.floor(rect.width);
+  H = Math.floor(W * 0.52);
+  canvas.width = W;
+  canvas.height = H;
+  if (!animId) drawScene(sim);
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function deg2rad(d) { return d * Math.PI / 180; }
+
+function getInputs() {
+  return {
+    mA: parseFloat(document.getElementById('mA').value) || 1,
+    sA: parseFloat(document.getElementById('sA').value) || 0,
+    dA: parseFloat(document.getElementById('dA').value),
+    mB: parseFloat(document.getElementById('mB').value) || 1,
+    sB: parseFloat(document.getElementById('sB').value) || 0,
+    dB: parseFloat(document.getElementById('dB').value)
+  };
+}
+
+function separateOverlap(s) {
+  const dx = s.xB - s.xA, dy = s.yB - s.yA;
+  const dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
+  const overlap = s.rA + s.rB - dist;
+  if (overlap <= 0) return;
+  const nx = dx / dist, ny = dy / dist;
+  const total = s.mA + s.mB;
+  s.xA -= nx * overlap * (s.mB / total);
+  s.yA -= ny * overlap * (s.mB / total);
+  s.xB += nx * overlap * (s.mA / total);
+  s.yB += ny * overlap * (s.mA / total);
+}
+
+function resolveCollision(s) {
+  const dx = s.xB - s.xA, dy = s.yB - s.yA;
+  const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+  const nx = dx / dist, ny = dy / dist;
+  const dvn = (s.vxA - s.vxB) * nx + (s.vyA - s.vyB) * ny;
+  if (dvn <= 0) return;
+  const j = 2 * dvn / (1 / s.mA + 1 / s.mB);
+  s.vxA -= (j / s.mA) * nx;  s.vyA -= (j / s.mA) * ny;
+  s.vxB += (j / s.mB) * nx;  s.vyB += (j / s.mB) * ny;
+}
+
+function updateMetrics(s) {
+  document.getElementById('vAafter').textContent = Math.sqrt(s.vxA**2 + s.vyA**2).toFixed(2) + ' m/s';
+  document.getElementById('vBafter').textContent = Math.sqrt(s.vxB**2 + s.vyB**2).toFixed(2) + ' m/s';
+}
+
+function initSim() {
+  const inp = getInputs();
+  const rA = 12 + Math.min(inp.mA * 2, 30);
+  const rB = 12 + Math.min(inp.mB * 2, 30);
+  sim = {
+    mA: inp.mA, mB: inp.mB,
+    rA, rB,
+    xA: W * 0.25, yA: H / 2,
+    xB: W * 0.75, yB: H / 2,
+    vxA:  inp.sA * Math.sin(deg2rad(inp.dA)),
+    vyA: -inp.sA * Math.cos(deg2rad(inp.dA)),
+    vxB:  inp.sB * Math.sin(deg2rad(inp.dB)),
+    vyB: -inp.sB * Math.cos(deg2rad(inp.dB)),
+    trailA: [], trailB: [],
+    collisionCount: 0
+  };
+  document.getElementById('vAafter').textContent  = '—';
+  document.getElementById('vBafter').textContent  = '—';
+}
+
+function drawArrow(x, y, vx, vy, color) {
+  const spd = Math.sqrt(vx * vx + vy * vy);
+  if (spd < 0.05) return;
+  const len = Math.min(spd * 5, 70);
+  const ex = x + vx / spd * len, ey = y + vy / spd * len;
+  const ang = Math.atan2(ey - y, ex - x);
+  ctx.save();
+  ctx.strokeStyle = color; ctx.fillStyle = color;
+  ctx.lineWidth = 1.5; ctx.globalAlpha = 0.8;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(ex, ey);
+  ctx.lineTo(ex - 9 * Math.cos(ang - 0.4), ey - 9 * Math.sin(ang - 0.4));
+  ctx.lineTo(ex - 9 * Math.cos(ang + 0.4), ey - 9 * Math.sin(ang + 0.4));
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawScene(s) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#05080f';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.restore();
+
+  [s.trailA, s.trailB].forEach((trail, ti) => {
+    if (trail.length < 2) return;
+    ctx.save(); ctx.lineWidth = 1.5;
+    for (let i = 1; i < trail.length; i++) {
+      const alpha = (i / trail.length) * 0.45;
+      ctx.strokeStyle = ti === 0 ? `rgba(79,142,247,${alpha})` : `rgba(247,95,95,${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(trail[i-1][0], trail[i-1][1]);
+      ctx.lineTo(trail[i][0],   trail[i][1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  ctx.save();
+  const gA = ctx.createRadialGradient(s.xA - s.rA * 0.3, s.yA - s.rA * 0.3, 1, s.xA, s.yA, s.rA);
+  gA.addColorStop(0, '#8ab8f8'); gA.addColorStop(1, '#1a4fd4');
+  ctx.shadowColor = '#4f8ef7'; ctx.shadowBlur = 18;
+  ctx.fillStyle = gA;
+  ctx.beginPath(); ctx.arc(s.xA, s.yA, s.rA, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.font = `bold ${Math.max(10, s.rA * 0.55)}px 'Space Mono'`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(5,8,15,0.75)';
+  ctx.fillText('A', s.xA, s.yA);
+  ctx.font = `10px 'DM Sans'`;
+  ctx.fillStyle = '#8ab8f8';
+  ctx.fillText(s.mA.toFixed(1) + ' kg', s.xA, s.yA + s.rA + 13);
+  ctx.restore();
+
+  ctx.save();
+  const gB = ctx.createRadialGradient(s.xB - s.rB * 0.3, s.yB - s.rB * 0.3, 1, s.xB, s.yB, s.rB);
+  gB.addColorStop(0, '#f9a0a0'); gB.addColorStop(1, '#c01f1f');
+  ctx.shadowColor = '#f75f5f'; ctx.shadowBlur = 18;
+  ctx.fillStyle = gB;
+  ctx.beginPath(); ctx.arc(s.xB, s.yB, s.rB, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.font = `bold ${Math.max(10, s.rB * 0.55)}px 'Space Mono'`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(5,8,15,0.75)';
+  ctx.fillText('B', s.xB, s.yB);
+  ctx.font = `10px 'DM Sans'`;
+  ctx.fillStyle = '#f9a0a0';
+  ctx.fillText(s.mB.toFixed(1) + ' kg', s.xB, s.yB + s.rB + 13);
+  ctx.restore();
+
+  const colA = s.collisionCount > 0 ? '#3de8a0' : '#8ab8f8';
+  const colB = s.collisionCount > 0 ? '#f7c948' : '#f9a0a0';
+  drawArrow(s.xA, s.yA, s.vxA, s.vyA, colA);
+  drawArrow(s.xB, s.yB, s.vxB, s.vyB, colB);
+
+  if (s.collisionCount > 0) {
+    ctx.save();
+    ctx.font = "11px 'Space Mono'";
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.textAlign = 'left';
+    ctx.fillText('collisions: ' + s.collisionCount, 10, 18);
+    ctx.restore();
+  }
+}
+
+function tick() {
+  const SUB = 4;
+  const dt = 1 / SUB;
+
+  for (let i = 0; i < SUB; i++) {
+    sim.xA += sim.vxA * dt * 0.5;  sim.yA += sim.vyA * dt * 0.5;
+    sim.xB += sim.vxB * dt * 0.5;  sim.yB += sim.vyB * dt * 0.5;
+
+    if (sim.xA - sim.rA < 0) { sim.xA = sim.rA;     sim.vxA =  Math.abs(sim.vxA); }
+    if (sim.xA + sim.rA > W) { sim.xA = W - sim.rA; sim.vxA = -Math.abs(sim.vxA); }
+    if (sim.yA - sim.rA < 0) { sim.yA = sim.rA;     sim.vyA =  Math.abs(sim.vyA); }
+    if (sim.yA + sim.rA > H) { sim.yA = H - sim.rA; sim.vyA = -Math.abs(sim.vyA); }
+
+    if (sim.xB - sim.rB < 0) { sim.xB = sim.rB;     sim.vxB =  Math.abs(sim.vxB); }
+    if (sim.xB + sim.rB > W) { sim.xB = W - sim.rB; sim.vxB = -Math.abs(sim.vxB); }
+    if (sim.yB - sim.rB < 0) { sim.yB = sim.rB;     sim.vyB =  Math.abs(sim.vyB); }
+    if (sim.yB + sim.rB > H) { sim.yB = H - sim.rB; sim.vyB = -Math.abs(sim.vyB); }
+
+    const dx = sim.xB - sim.xA, dy = sim.yB - sim.yA;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < sim.rA + sim.rB) {
+      separateOverlap(sim);
+      const nx = dx / dist, ny = dy / dist;
+      const dvn = (sim.vxA - sim.vxB) * nx + (sim.vyA - sim.vyB) * ny;
+      if (dvn > 0) {
+        resolveCollision(sim);
+        sim.collisionCount++;
+        updateMetrics(sim);
+      }
+    }
+  }
+
+  sim.trailA.push([sim.xA, sim.yA]);
+  sim.trailB.push([sim.xB, sim.yB]);
+  if (sim.trailA.length > 90) sim.trailA.shift();
+  if (sim.trailB.length > 90) sim.trailB.shift();
+
+  drawScene(sim);
+  animId = requestAnimationFrame(tick);
+}
+
+function startSim() {
+  if (animId) { cancelAnimationFrame(animId); animId = null; }
+  initSim();
+  drawScene(sim);
+  animId = requestAnimationFrame(tick);
+}
+
+function resetSim() {
+  if (animId) { cancelAnimationFrame(animId); animId = null; }
+  initSim();
+  drawScene(sim);
+}
+
+initSim();
+drawScene(sim);
+</script>
+</body>
+</html>
